@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 import email.message
 import email.utils
 import json
@@ -60,6 +61,22 @@ def extract_post_id_from_text(text: str) -> Optional[str]:
     return None
 
 
+def _format_message_date(create_time: str) -> str:
+    """Convert an ISO 8601 timestamp to an RFC 5322 Date header, falling back to now."""
+    if create_time:
+        try:
+            iso = create_time.strip()
+            if iso.endswith("Z"):
+                iso = iso[:-1] + "+00:00"
+            dt = datetime.fromisoformat(iso)
+            if dt.tzinfo is None:
+                dt = dt.astimezone()
+            return email.utils.format_datetime(dt)
+        except ValueError:
+            pass
+    return email.utils.formatdate(localtime=True)
+
+
 def build_email_message(
     post: Dict[str, Any],
     recipient: str,
@@ -84,12 +101,12 @@ def build_email_message(
     else:
         msg["From"] = f'"{school_name}" <{recipient}>'
 
-    msg["Date"] = email.utils.formatdate(localtime=True)
+    create_time = post.get("createTime") or ""
+    msg["Date"] = _format_message_date(create_time)
     msg["Message-ID"] = email.utils.make_msgid(domain="edoop.local")
 
     channel_info = post.get("channel") or {}
     channel_name = channel_info.get("name") or ""
-    create_time = post.get("createTime") or ""
     description = post.get("description") or "(Kein Textinhalt)"
 
     # Format plain text body
@@ -156,6 +173,7 @@ def dispatch_email(
                 subject=msg["Subject"],
                 recipient=recipient,
                 from_header=msg["From"],
+                date_header=msg["Date"],
                 attachments=att_flags,
             )
             # Pipe body into command

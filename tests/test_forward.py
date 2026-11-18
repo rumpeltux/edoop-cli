@@ -70,6 +70,7 @@ def test_build_email_message(tmp_path):
     assert msg["Subject"] == "[Grundschule Test] Schulausflug"
     assert msg["To"] == "eltern@test.org"
     assert "Anna Lehrerin" in msg["From"]
+    assert "10 Nov 2026 10:00:00" in msg["Date"]
     body_text = msg.get_body(preferencelist=("plain",)).get_content()
     assert "Liebe Eltern, wir fahren nach..." in body_text
 
@@ -77,6 +78,26 @@ def test_build_email_message(tmp_path):
     attachments = list(msg.iter_attachments())
     assert len(attachments) == 1
     assert attachments[0].get_filename() == "test.pdf"
+
+
+def test_build_email_message_date_header():
+    msg_tz = build_email_message(
+        post={"name": "T1", "createTime": "2026-11-10T11:05:55+01:00"},
+        recipient="eltern@test.org",
+    )
+    assert msg_tz["Date"] == "Tue, 10 Nov 2026 11:05:55 +0100"
+
+    msg_z = build_email_message(
+        post={"name": "T2", "createTime": "2026-11-10T11:05:55Z"},
+        recipient="eltern@test.org",
+    )
+    assert msg_z["Date"] == "Tue, 10 Nov 2026 11:05:55 +0000"
+
+    msg_fallback = build_email_message(
+        post={"name": "T3", "createTime": "not-a-date"},
+        recipient="eltern@test.org",
+    )
+    assert msg_fallback["Date"]
 
 
 def test_forward_new_posts_dry_run(tmp_path):
