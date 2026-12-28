@@ -51,6 +51,8 @@ DEFAULT_ENDPOINTS: Dict[str, str] = {
     # Messages / channels (Nachrichten)
     "messages_list": "/api/posts/channels",
     "channel_messages": "/api/posts?schoolClassId={channel_id}",
+    "conversations_list": "/api/conversations",
+    "conversation_messages": "/api/conversations/{conversation_id}",
     "message_send": "/api/conversations/{channel_id}/messages",
     "posts_inbox": "/api/posts",
     "post_detail": "/api/posts/{post_id}",

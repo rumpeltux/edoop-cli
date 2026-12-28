@@ -22,6 +22,7 @@ config.local.*
 *.session.json
 session.json
 .edoop/
+api.har
 
 # Editors / OS
 .idea/
