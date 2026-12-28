@@ -11,7 +11,6 @@ import json as _json
 from pathlib import Path
 import re
 from typing import Any, Dict, Iterable, List, Optional, Tuple, Union
-from urllib.parse import urljoin, urlparse
 from urllib.parse import unquote, urljoin, urlparse
 
 import requests
@@ -283,6 +282,45 @@ class EdoopClient:
     def channel_messages(self, channel_id: str, params: Optional[Dict[str, Any]] = None) -> Any:
         path = self._endpoint("channel_messages").format(channel_id=channel_id)
         return self.request("GET", path, params=params)
+
+    def conversations(self, params: Optional[Dict[str, Any]] = None) -> Any:
+        """List private conversations (Unterhaltungen)."""
+        return self.request("GET", self._endpoint("conversations_list"), params=params)
+
+    def conversation_messages(
+        self, conversation_id: str, params: Optional[Dict[str, Any]] = None
+    ) -> Any:
+        """Read a private conversation and its replies.
+
+        If ``conversation_id`` is a ``chatId`` rather than a conversation ``id``,
+        a 403/404 response triggers a lookup against ``conversations()`` to
+        resolve the matching conversation ``id``.
+        """
+        template = self._endpoint("conversation_messages")
+        path = template.format(conversation_id=conversation_id)
+        try:
+            return self.request("GET", path, params=params)
+        except ApiError as exc:
+            if exc.status_code not in (403, 404):
+                raise
+            resolved_id = self._resolve_conversation_id(conversation_id)
+            if not resolved_id or resolved_id == str(conversation_id):
+                raise
+            return self.request(
+                "GET", template.format(conversation_id=resolved_id), params=params
+            )
+
+    def _resolve_conversation_id(self, candidate_id: str) -> Optional[str]:
+        items = self.conversations()
+        if not isinstance(items, list):
+            return None
+        target = str(candidate_id)
+        for item in items:
+            if isinstance(item, dict) and str(item.get("chatId")) == target:
+                conv_id = item.get("id")
+                if conv_id is not None:
+                    return str(conv_id)
+        return None
 
     def send_message(self, channel_id: str, text: str, extra: Optional[Dict[str, Any]] = None) -> Any:
         path = self._endpoint("message_send").format(channel_id=channel_id)

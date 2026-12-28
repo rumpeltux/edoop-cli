@@ -50,9 +50,33 @@ def test_config_never_persists_password(tmp_path, monkeypatch):
 
 def test_parser_builds_all_subcommands():
     parser = build_parser()
-    for cmd in ["login", "logout", "whoami", "children", "messages", "absences", "appointments", "api", "config", "forward"]:
+    for cmd in ["login", "logout", "whoami", "children", "messages", "conversations", "absences", "appointments", "api", "config", "forward"]:
         args = parser.parse_args([cmd] if cmd != "api" else ["api", "GET", "/x"])
         assert hasattr(args, "func")
+
+
+def test_conversations_subcommands_parse_and_dispatch(monkeypatch, tmp_path, capsys):
+    import requests_mock
+    from edoop.session import Session
+
+    monkeypatch.setenv("EDOOP_BASE_URL", "https://edoop.test")
+    monkeypatch.setenv("EDOOP_CONFIG", str(tmp_path / "cfg.json"))
+    monkeypatch.setenv("EDOOP_STATE_DIR", str(tmp_path))
+    Session(token="T", base_url="https://edoop.test").save(tmp_path / "session.json")
+
+    with requests_mock.Mocker() as m:
+        m.get("https://edoop.test/api/conversations", json=[{"id": "381095", "chatId": "33246"}])
+        m.get("https://edoop.test/api/conversations/381095", json={"id": "381095", "replies": []})
+        m.post("https://edoop.test/api/conversations/381095/messages", json={"ok": True})
+
+        assert main(["conversations", "list"]) == 0
+        assert "381095" in capsys.readouterr().out
+
+        assert main(["conversations", "read", "381095"]) == 0
+        assert "replies" in capsys.readouterr().out
+
+        assert main(["conversations", "send", "381095", "Hallo"]) == 0
+        assert "true" in capsys.readouterr().out
 
 
 def test_main_no_command_returns_1(capsys):

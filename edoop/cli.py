@@ -5,7 +5,8 @@ the functions of the edoop parent inbox (Elternpostfach):
 
     login / logout / whoami   authentication & identity
     children                  linked children (Kinder)
-    messages                  channels & messages (Nachrichten)
+    messages                  class channels & posts (Nachrichten / Beiträge)
+    conversations             private conversations (Unterhaltungen)
     absences                  absences / sick reports (Abwesenheiten / Krankmeldung)
     appointments              appointment booking (Termine)
     api                       raw authenticated request (escape hatch)
@@ -161,10 +162,22 @@ def cmd_messages(args: argparse.Namespace) -> int:
     elif action == "read":
         params = _parse_kv(args.query) or None
         _emit(client.channel_messages(args.channel, params), as_json=args.json)
+    return 0
+
+
+def cmd_conversations(args: argparse.Namespace) -> int:
+    client = _client_from_args(args)
+    action = args.conversations_action or "list"
+    if action == "list":
+        params = _parse_kv(args.query) or None
+        _emit(client.conversations(params), as_json=args.json)
+    elif action == "read":
+        params = _parse_kv(args.query) or None
+        _emit(client.conversation_messages(args.conversation, params), as_json=args.json)
     elif action == "send":
         extra = _parse_data_arg(args.data)
         extra = extra if isinstance(extra, dict) else None
-        _emit(client.send_message(args.channel, args.text, extra), as_json=args.json)
+        _emit(client.send_message(args.conversation, args.text, extra), as_json=args.json)
     return 0
 
 
@@ -365,7 +378,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_children.set_defaults(func=cmd_children)
 
     # messages
-    p_msg = sub.add_parser("messages", help="Nachrichten / Kanäle.")
+    p_msg = sub.add_parser("messages", help="Klassen-Kanäle / Beiträge.")
     _add_common(p_msg)
     msg_sub = p_msg.add_subparsers(dest="messages_action", metavar="<aktion>")
     m_list = msg_sub.add_parser("list", help="Kanäle / Nachrichtenübersicht auflisten.")
@@ -374,21 +387,34 @@ def build_parser() -> argparse.ArgumentParser:
     m_inbox = msg_sub.add_parser("inbox", help="Haupt-Postfach (Posts / Mitteilungen) abrufen.")
     _add_common(m_inbox)
     m_inbox.add_argument("-q", "--query", action="append", help="Query-Parameter key=value (mehrfach).")
-    m_read = msg_sub.add_parser("read", help="Nachrichten eines Kanals lesen.")
+    m_read = msg_sub.add_parser("read", help="Beiträge eines Klassen-Kanals lesen.")
     _add_common(m_read)
-    m_read.add_argument("channel", help="Kanal-/Thread-ID.")
+    m_read.add_argument("channel", help="Klassen-Kanal-ID (schoolClassId).")
     m_read.add_argument("-q", "--query", action="append", help="Query-Parameter key=value (mehrfach).")
     m_dl = msg_sub.add_parser("download", help="Anhang einer Mitteilung herunterladen.")
     _add_common(m_dl)
     m_dl.add_argument("post_id", help="Post-/Mitteilungs-ID.")
     m_dl.add_argument("document_id", help="Dokument-/Anhangs-ID.")
     m_dl.add_argument("-o", "--output", help="Zielpfad oder Zielordner.")
-    m_send = msg_sub.add_parser("send", help="Nachricht in einen Kanal senden.")
-    _add_common(m_send)
-    m_send.add_argument("channel", help="Kanal-/Thread-ID.")
-    m_send.add_argument("text", help="Nachrichtentext.")
-    m_send.add_argument("-d", "--data", help="Zusätzliche Felder als JSON.")
     p_msg.set_defaults(func=cmd_messages)
+
+    # conversations
+    p_conv = sub.add_parser("conversations", help="Private Unterhaltungen.")
+    _add_common(p_conv)
+    conv_sub = p_conv.add_subparsers(dest="conversations_action", metavar="<aktion>")
+    cv_list = conv_sub.add_parser("list", help="Private Unterhaltungen auflisten.")
+    _add_common(cv_list)
+    cv_list.add_argument("-q", "--query", action="append", help="Query-Parameter key=value (mehrfach).")
+    cv_read = conv_sub.add_parser("read", help="Nachrichten einer Unterhaltung lesen.")
+    _add_common(cv_read)
+    cv_read.add_argument("conversation", help="Unterhaltungs-ID (id oder chatId).")
+    cv_read.add_argument("-q", "--query", action="append", help="Query-Parameter key=value (mehrfach).")
+    cv_send = conv_sub.add_parser("send", help="Nachricht in eine Unterhaltung senden.")
+    _add_common(cv_send)
+    cv_send.add_argument("conversation", help="Unterhaltungs-ID.")
+    cv_send.add_argument("text", help="Nachrichtentext.")
+    cv_send.add_argument("-d", "--data", help="Zusätzliche Felder als JSON.")
+    p_conv.set_defaults(func=cmd_conversations)
 
     # forward
     p_fwd = sub.add_parser("forward", help="Neue Mitteilungen per E-Mail weiterleiten (z. B. für .mailfilter/Cron).")

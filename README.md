@@ -81,8 +81,10 @@ Adresse nutzen, setze sie mit `--base-url` oder `EDOOP_BASE_URL`.
 | `edoop whoami` | Aktuelles Profil anzeigen |
 | `edoop children` | Verknüpfte Kinder anzeigen |
 | `edoop messages list` | Kanäle / Nachrichtenübersicht |
-| `edoop messages read <kanal>` | Nachrichten eines Kanals lesen |
-| `edoop messages send <kanal> "<text>"` | Nachricht senden |
+| `edoop messages read <kanal>` | Beiträge eines Klassen-Kanals lesen |
+| `edoop conversations list` | Private Unterhaltungen auflisten |
+| `edoop conversations read <id>` | Nachrichten einer Unterhaltung lesen |
+| `edoop conversations send <id> "<text>"` | Nachricht in eine Unterhaltung senden |
 | `edoop absences list` | Abwesenheiten / Krankmeldungen auflisten |
 | `edoop absences create …` | Krankmeldung / Abwesenheit anlegen |
 | `edoop appointments list` | Termine anzeigen |

@@ -120,3 +120,28 @@ def test_high_level_endpoints_use_overrides(tmp_path):
         m.get("https://edoop.test/api/v9/channels", json=[{"id": "c1"}])
         data = client.messages()
     assert data == [{"id": "c1"}]
+
+
+def test_conversations_and_conversation_messages(tmp_path):
+    cfg = make_config(tmp_path)
+    sess = Session(token="T", base_url=cfg.base_url)
+    client = EdoopClient(cfg, session=sess)
+    with requests_mock.Mocker() as m:
+        m.get("https://edoop.test/api/conversations", json=[{"id": "381095", "chatId": "33246"}])
+        m.get("https://edoop.test/api/conversations/381095?index=0", json={"id": "381095", "replies": []})
+        convs = client.conversations()
+        detail = client.conversation_messages("381095", params={"index": "0"})
+    assert convs == [{"id": "381095", "chatId": "33246"}]
+    assert detail == {"id": "381095", "replies": []}
+
+
+def test_conversation_messages_resolves_chat_id_on_403(tmp_path):
+    cfg = make_config(tmp_path)
+    sess = Session(token="T", base_url=cfg.base_url)
+    client = EdoopClient(cfg, session=sess)
+    with requests_mock.Mocker() as m:
+        m.get("https://edoop.test/api/conversations/33246", status_code=403)
+        m.get("https://edoop.test/api/conversations", json=[{"id": "381095", "chatId": "33246"}])
+        m.get("https://edoop.test/api/conversations/381095", json={"id": "381095", "replies": [{"id": "r1"}]})
+        detail = client.conversation_messages("33246")
+    assert detail == {"id": "381095", "replies": [{"id": "r1"}]}
